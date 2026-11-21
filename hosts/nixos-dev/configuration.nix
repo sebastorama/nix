@@ -4,6 +4,7 @@
   imports = [
     ./hardware-configuration.nix
     ./nix-ld.nix
+    ../../ide-open
     inputs.home-manager.nixosModules.home-manager
   ];
 
