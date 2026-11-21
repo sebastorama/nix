@@ -1,11 +1,13 @@
-# Matt Pocock's agent skills (github:mattpocock/skills) for Claude Code,
-# Codex, pi and Antigravity. The repo is a plain tree of
-# skills/<group>/<name>/SKILL.md; this module flattens it to <name>/, renames
-# each skill to mp-<name> in its frontmatter, and links it where each tool looks.
+# Agent skills for Claude Code, Codex, pi and Antigravity:
+# - Matt Pocock's skills (github:mattpocock/skills), flattened to <name>/ and
+#   prefixed with mp- (mp:<name> in Claude Code).
+# - Personal skills under ./skills/<name>/, symlinked directly from this repo
+#   so edits take effect immediately without rebuilding.
 { config, lib, pkgs, inputs, ... }:
 
 let
   homeDir = config.home.homeDirectory;
+  localSkillsDir = "${homeDir}/nix/skills";
 
   # Only the groups upstream ships in its plugin.json. deprecated/, misc/ and
   # in-progress/ are left out.
@@ -27,11 +29,16 @@ let
   '';
 in
 {
-  # Codex and pi both discover skills here.
-  home.file.".agents/skills".source = skills;
+  # Codex and pi both discover skills here. Keep the directory itself writable
+  # (recursive = true) so local skills from ~/nix/skills can live alongside
+  # the Nix-managed ones.
+  home.file.".agents/skills" = {
+    source = skills;
+    recursive = true;
+  };
 
   # Antigravity (App, CLI, IDE, ACP) discovers global skills here. Keep the
-  # directory itself writable (recursive = true) so user-added skills can live
+  # directory itself writable (recursive = true) so local skills can live
   # alongside the Nix-managed ones.
   home.file.".gemini/config/skills" = {
     source = skills;
@@ -48,6 +55,24 @@ in
     run find "$dest" -maxdepth 1 -type l -lname '/nix/store/*-mattpocock-skills/*' -delete
     for skill in ${skills}/*/; do
       run ln -sfn "$skill" "$dest/mp:$(basename "$skill")"
+    done
+  '';
+
+  # Link personal skills from ~/nix/skills/<name> into every agent's global
+  # skills directory. Run after linkGeneration so recursive home.file targets
+  # (.agents/skills, .gemini/config/skills) exist as real directories first.
+  home.activation.linkLocalSkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    for dest in \
+      "${homeDir}/.agents/skills" \
+      "${homeDir}/.gemini/config/skills" \
+      "${homeDir}/.claude/skills"; do
+      run mkdir -p "$dest"
+      run find "$dest" -maxdepth 1 -type l -lname "${localSkillsDir}/*" -delete
+      for skill in "${localSkillsDir}"/*/; do
+        [ -d "$skill" ] || continue
+        skill="''${skill%/}"
+        run ln -sfn "$skill" "$dest/$(basename "$skill")"
+      done
     done
   '';
 }
