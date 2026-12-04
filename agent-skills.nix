@@ -1,6 +1,6 @@
 # Agent skills for Claude Code, Codex, pi and Antigravity:
-# - Matt Pocock's skills (github:mattpocock/skills), flattened to <name>/ and
-#   prefixed with mp- (mp:<name> in Claude Code).
+# - Matt Pocock's skills (github:mattpocock/skills), flattened to mp-<name>/
+#   with matching frontmatter names across every agent.
 # - Personal skills under ./skills/<name>/, symlinked directly from this repo
 #   so edits take effect immediately without rebuilding.
 { config, lib, pkgs, inputs, ... }:
@@ -13,17 +13,17 @@ let
   # in-progress/ are left out.
   groups = [ "engineering" "productivity" ];
 
-  # Codex and pi take the skill name from the SKILL.md frontmatter, so the
-  # prefix has to go there. Copy instead of symlink so the file is editable.
-  # The directory keeps its plain name; Claude Code links it as mp:<name>.
+  # Prefix both the directory name and the SKILL.md frontmatter name with mp-
+  # so every agent exposes the same skill identifier and folder == name matches.
+  # Copy instead of symlink so SKILL.md is writable during the build.
   skills = pkgs.runCommand "mattpocock-skills" { } ''
     mkdir -p "$out"
     for group in ${lib.concatStringsSep " " groups}; do
       for skill in ${inputs.mattpocock-skills}/skills/$group/*/; do
-        name="$(basename "$skill")"
+        name="mp-$(basename "$skill")"
         cp -r "$skill" "$out/$name"
         chmod -R u+w "$out/$name"
-        sed -i "s/^name: .*/name: mp-$name/" "$out/$name/SKILL.md"
+        sed -i "1,/^name: /s/^name: .*/name: $name/" "$out/$name/SKILL.md"
       done
     done
   '';
@@ -64,14 +64,30 @@ in
 
   # Claude Code only reads ~/.claude/skills, and ~/.claude is an out-of-store
   # symlink into dotfiles/claude, so home.file cannot nest entries under it.
-  # Link each skill by hand as mp:<name> so they show up as /mp:<name>;
+  # Run after linkGeneration so ~/.claude exists as a symlink on fresh hosts;
   # that repo's .gitignore skips skills/.
-  home.activation.linkMattPocockSkills = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  home.activation.linkMattPocockSkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     dest="${homeDir}/.claude/skills"
     run mkdir -p "$dest"
     run find "$dest" -maxdepth 1 -type l -lname '/nix/store/*-mattpocock-skills/*' -delete
     for skill in ${skills}/*/; do
-      run ln -sfn "$skill" "$dest/mp:$(basename "$skill")"
+      skill="''${skill%/}"
+      run ln -sfn "$skill" "$dest/$(basename "$skill")"
+    done
+  '';
+
+  # T3 Code runs Antigravity with an isolated GEMINI_HOME per account
+  # (~/.t3/userdata/providers/antigravity/<hash>), so link each profile's skills
+  # directory to ~/.gemini/config/skills (matching home.nix's GEMINI.md link).
+  home.activation.linkT3AntigravitySkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    for dir in "${homeDir}/.t3/userdata/providers/antigravity"/*/config; do
+      [ -d "$dir" ] || continue
+      skillsLink="$dir/skills"
+      if [ -d "$skillsLink" ] && [ ! -L "$skillsLink" ]; then
+        [ -z "$(ls -A "$skillsLink")" ] || continue
+        run rmdir "$skillsLink"
+      fi
+      run ln -sfn "${homeDir}/.gemini/config/skills" "$skillsLink"
     done
   '';
 
