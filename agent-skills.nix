@@ -45,6 +45,23 @@ in
     recursive = true;
   };
 
+  # Older generations linked .agents/skills and .gemini/config/skills as
+  # whole-directory symlinks into the read-only Nix store (before recursive = true).
+  # Drop any leftover store symlink before checkLinkTargets so Home Manager
+  # creates a real writable directory that linkLocalSkills can write into.
+  home.activation.unlinkLegacySkillDirSymlinks = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+    for dest in \
+      "${homeDir}/.agents/skills" \
+      "${homeDir}/.gemini/config/skills"; do
+      [ -L "$dest" ] || continue
+      case "$(readlink "$dest")" in
+        /nix/store/*-home-manager-files/*)
+          run rm "$dest"
+          ;;
+      esac
+    done
+  '';
+
   # Claude Code only reads ~/.claude/skills, and ~/.claude is an out-of-store
   # symlink into dotfiles/claude, so home.file cannot nest entries under it.
   # Link each skill by hand as mp:<name> so they show up as /mp:<name>;
