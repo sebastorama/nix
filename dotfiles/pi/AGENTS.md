@@ -17,6 +17,12 @@ When uncertain, prefer: Tailwind v4, TypeScript, pnpm, React, Convex, Clerk.
 - YAGNI principles decide if a piece of code is needed or not.
 - If a problem can be solved in a simpler way, propose it.
 
+## Tests
+
+- **Self-contained tests**: every input that drives the assertion (matching fields, line items, rules, IDs, dates) must be visible inside the `it(...)` block. Use fixtures and helpers only for background defaults that the test is not exercising.
+- **Name test inputs by role**: bind each distinct case to a descriptive `const` (`inactiveKg`, `unmatchedLine2`, `secondGeral`, `branch5`) and reference its fields (`geral.WarehouseCode`, `kg.AbsEntry`) instead of bare magic literals.
+- **Prove before and after**: when testing that a choice or action lifts a blocker or overrides a default, assert the initial blocked/default state first, then assert the resolved state.
+
 ## Git
 - Never commit changes unless the user explicitly asks you to commit them.
 - Always use Conventional Commits format for the commit headline (e.g., `feat: ...`, `fix: ...`, `chore: ...`).
