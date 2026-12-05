@@ -340,30 +340,6 @@ in
     run "${npmGlobalPrefix}/bin/pi" install npm:pi-ask-user
   '';
 
-  # Previous generations linked ~/.claude as a whole-directory symlink into
-  # ~/nix/dotfiles/claude (the old claude-config submodule). Promote that
-  # directory to a real ~/.claude before checkLinkTargets so runtime state
-  # stays intact while Home Manager links CLAUDE.md, commands, and skills.
-  home.activation.migrateLegacyClaudeDir = lib.hm.dag.entryBefore [ "unlinkLegacySkillDirSymlinks" "checkLinkTargets" ] ''
-    claudeDir="${homeDir}/.claude"
-    legacyDir="${dotfilesPath}/claude"
-    if [ -L "$claudeDir" ]; then
-      case "$(readlink "$claudeDir")" in
-        /nix/store/*-home-manager-files/.claude|"${dotfilesPath}/claude")
-          run rm "$claudeDir"
-          if [ -d "$legacyDir" ]; then
-            run mv "$legacyDir" "$claudeDir"
-            run rm -rf \
-              "$claudeDir/.git" \
-              "$claudeDir/.gitignore" \
-              "$claudeDir/CLAUDE.md" \
-              "$claudeDir/commands"
-          fi
-          ;;
-      esac
-    fi
-  '';
-
   # T3 Code runs Antigravity with an isolated GEMINI_HOME per account
   # (~/.t3/userdata/providers/antigravity/<hash>), so link GEMINI.md into any
   # existing profile config dir alongside its skills symlink.

@@ -1,3 +1,1 @@
 .claude*
-# Legacy claude-config submodule path until Home Manager migrates it to ~/.claude
-dotfiles/claude/

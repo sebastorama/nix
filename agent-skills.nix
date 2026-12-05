@@ -52,28 +52,6 @@ in
     recursive = true;
   };
 
-  # Older generations linked .agents/skills and .gemini/config/skills as
-  # whole-directory symlinks into the read-only Nix store (before recursive = true),
-  # and populated .claude/skills with direct symlinks to *-mattpocock-skills/*.
-  # Drop those legacy symlinks before checkLinkTargets so Home Manager can manage
-  # all three directories uniformly with recursive = true.
-  home.activation.unlinkLegacySkillDirSymlinks = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-    for dest in \
-      "${homeDir}/.agents/skills" \
-      "${homeDir}/.gemini/config/skills"; do
-      [ -L "$dest" ] || continue
-      case "$(readlink "$dest")" in
-        /nix/store/*-home-manager-files/*)
-          run rm "$dest"
-          ;;
-      esac
-    done
-
-    if [ -d "${homeDir}/.claude/skills" ]; then
-      run find "${homeDir}/.claude/skills" -maxdepth 1 -type l -lname '/nix/store/*-mattpocock-skills/*' -delete
-    fi
-  '';
-
   # T3 Code runs Antigravity with an isolated GEMINI_HOME per account
   # (~/.t3/userdata/providers/antigravity/<hash>), so link each profile's skills
   # directory to ~/.gemini/config/skills (matching home.nix's GEMINI.md link).
