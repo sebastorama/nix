@@ -5,7 +5,7 @@ export interface AppConfig {
   publicBaseUrl: string;
   defaultSshHost: string;
   homeDir: string;
-  worktreesDir: string;
+  worktreesDirs: string[];
   projectsDir: string;
   extraProjects: string[];
 }
@@ -37,7 +37,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const rawPublicBaseUrl = env.PUBLIC_BASE_URL || "https://open.s77.io";
   const publicBaseUrl = stripTrailingSlashes(rawPublicBaseUrl);
   const defaultSshHost = env.DEFAULT_SSH_HOST || "nixos-dev";
-  const worktreesDir = env.WORKTREES_DIR || `${homeDir}/.herdr/worktrees`;
+  const rawWorktreesDirs = env.WORKTREES_DIRS ?? env.WORKTREES_DIR;
+  const parsedWorktreesDirs = parsePathList(rawWorktreesDirs);
+  const defaultWorktreesDirs = [`${homeDir}/.herdr/worktrees`, `${homeDir}/.t3/worktrees`];
+  const worktreesDirs = parsedWorktreesDirs.length > 0 ? parsedWorktreesDirs : defaultWorktreesDirs;
   const projectsDir = env.PROJECTS_DIR || `${homeDir}/dev`;
   const extraProjects = parsePathList(env.EXTRA_PROJECTS);
 
@@ -48,7 +51,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     publicBaseUrl,
     defaultSshHost,
     homeDir,
-    worktreesDir,
+    worktreesDirs,
     projectsDir,
     extraProjects,
   };

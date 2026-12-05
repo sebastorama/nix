@@ -165,24 +165,29 @@ function compareByUpdatedDesc(
   return a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
 }
 
-export function discoverWorktrees(worktreesDir: string): DiscoveredWorktree[] {
-  const repos = listSubdirectories(worktreesDir);
+export function discoverWorktrees(worktreesDirs: readonly string[]): DiscoveredWorktree[] {
   const items: Array<DiscoveredWorktree & { updatedAtMs: number }> = [];
+  const seenPaths = new Set<string>();
 
-  for (const repo of repos) {
-    const repoPath = join(worktreesDir, repo);
-    const worktrees = listSubdirectories(repoPath);
-    for (const worktree of worktrees) {
-      const fullPath = join(repoPath, worktree);
-      const updatedAtMs = getLastUpdatedMs(fullPath);
-      items.push({
-        repo,
-        worktree,
-        label: `${repo}/${worktree}`,
-        path: fullPath,
-        updatedAt: new Date(updatedAtMs).toISOString(),
-        updatedAtMs,
-      });
+  for (const worktreesDir of worktreesDirs) {
+    const repos = listSubdirectories(worktreesDir);
+    for (const repo of repos) {
+      const repoPath = join(worktreesDir, repo);
+      const worktrees = listSubdirectories(repoPath);
+      for (const worktree of worktrees) {
+        const fullPath = join(repoPath, worktree);
+        if (seenPaths.has(fullPath)) continue;
+        seenPaths.add(fullPath);
+        const updatedAtMs = getLastUpdatedMs(fullPath);
+        items.push({
+          repo,
+          worktree,
+          label: `${repo}/${worktree}`,
+          path: fullPath,
+          updatedAt: new Date(updatedAtMs).toISOString(),
+          updatedAtMs,
+        });
+      }
     }
   }
 

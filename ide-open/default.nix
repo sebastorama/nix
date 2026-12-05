@@ -58,7 +58,7 @@ in
       DB_PATH = "${homeDir}/.local/share/ide-open/refs.db";
       PUBLIC_BASE_URL = "https://open.s77.io";
       DEFAULT_SSH_HOST = hostname;
-      WORKTREES_DIR = "${homeDir}/.herdr/worktrees";
+      WORKTREES_DIRS = "${homeDir}/.herdr/worktrees:${homeDir}/.t3/worktrees";
       PROJECTS_DIR = "${homeDir}/dev";
       EXTRA_PROJECTS = "${homeDir}/nix";
     };

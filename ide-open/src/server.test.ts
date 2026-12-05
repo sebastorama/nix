@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AppConfig } from "./config.ts";
+import { loadConfig, type AppConfig } from "./config.ts";
+import { discoverWorktrees } from "./discover.ts";
 import { buildIdeUri, normalizePath } from "./ide.ts";
 import { createApp, type IdeOpenApp } from "./server.ts";
 
@@ -103,7 +104,7 @@ describe("ide-open HTTP routes", () => {
       publicBaseUrl: "https://open.s77.io",
       defaultSshHost: "nixos-dev",
       homeDir: "/home/sebastorama",
-      worktreesDir,
+      worktreesDirs: [worktreesDir],
       projectsDir,
       extraProjects: [extraNixDir, join(tempRoot, "missing-dir")],
     };
@@ -231,5 +232,46 @@ describe("ide-open HTTP routes", () => {
       new Request(`http://localhost:8788/?id=${encodeURIComponent(created.id)}`),
     );
     expect(missingOpen.status).toBe(404);
+  });
+
+  test("discovers and deduplicates worktrees across multiple roots ordered by recency", () => {
+    const herdrRoot = join(tempRoot, "herdr-worktrees");
+    const t3Root = join(tempRoot, "t3-worktrees");
+    const missingRoot = join(tempRoot, "missing-worktrees");
+
+    const herdrWorktree = join(herdrRoot, "giacheto_notas", "pr-16-review");
+    const t3Worktree = join(t3Root, "beefmaker", "t3code-306a89b8");
+
+    mkdirSync(herdrWorktree, { recursive: true });
+    mkdirSync(t3Worktree, { recursive: true });
+
+    const olderTime = new Date("2026-05-01T00:00:00.000Z");
+    const newerTime = new Date("2026-12-01T00:00:00.000Z");
+    utimesSync(herdrWorktree, olderTime, olderTime);
+    utimesSync(t3Worktree, newerTime, newerTime);
+
+    const discovered = discoverWorktrees([herdrRoot, t3Root, t3Root, missingRoot]);
+
+    expect(discovered.map((wt) => wt.path)).toEqual([t3Worktree, herdrWorktree]);
+    expect(discovered.map((wt) => wt.label)).toEqual([
+      "beefmaker/t3code-306a89b8",
+      "giacheto_notas/pr-16-review",
+    ]);
+  });
+
+  test("loadConfig defaults to herdr and t3 worktree roots and parses WORKTREES_DIRS", () => {
+    const home = "/home/tester";
+    const defaultConfig = loadConfig({ HOME: home });
+    expect(defaultConfig.worktreesDirs).toEqual([
+      `${home}/.herdr/worktrees`,
+      `${home}/.t3/worktrees`,
+    ]);
+
+    const customDirs = "/tmp/wt-a:/tmp/wt-b";
+    const customConfig = loadConfig({ HOME: home, WORKTREES_DIRS: customDirs });
+    expect(customConfig.worktreesDirs).toEqual(["/tmp/wt-a", "/tmp/wt-b"]);
+
+    const legacyConfig = loadConfig({ HOME: home, WORKTREES_DIR: "/tmp/wt-legacy" });
+    expect(legacyConfig.worktreesDirs).toEqual(["/tmp/wt-legacy"]);
   });
 });

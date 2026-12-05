@@ -161,7 +161,7 @@ export function createApp(config: AppConfig): IdeOpenApp {
     const refs = store
       .list()
       .map((ref) => serializeSavedRef(ref, config.publicBaseUrl, config.defaultSshHost));
-    const worktrees = discoverWorktrees(config.worktreesDir).map((wt) => ({
+    const worktrees = discoverWorktrees(config.worktreesDirs).map((wt) => ({
       ...wt,
       host: config.defaultSshHost,
       openUrl: buildOpenUrlByPath(config.publicBaseUrl, wt.path),
