@@ -45,10 +45,18 @@ in
     recursive = true;
   };
 
+  # Claude Code discovers global skills here. Keep the directory writable
+  # (recursive = true) so local skills and Claude's own synced/ dir coexist.
+  home.file.".claude/skills" = {
+    source = skills;
+    recursive = true;
+  };
+
   # Older generations linked .agents/skills and .gemini/config/skills as
-  # whole-directory symlinks into the read-only Nix store (before recursive = true).
-  # Drop any leftover store symlink before checkLinkTargets so Home Manager
-  # creates a real writable directory that linkLocalSkills can write into.
+  # whole-directory symlinks into the read-only Nix store (before recursive = true),
+  # and populated .claude/skills with direct symlinks to *-mattpocock-skills/*.
+  # Drop those legacy symlinks before checkLinkTargets so Home Manager can manage
+  # all three directories uniformly with recursive = true.
   home.activation.unlinkLegacySkillDirSymlinks = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
     for dest in \
       "${homeDir}/.agents/skills" \
@@ -60,20 +68,10 @@ in
           ;;
       esac
     done
-  '';
 
-  # Claude Code only reads ~/.claude/skills, and ~/.claude is an out-of-store
-  # symlink into dotfiles/claude, so home.file cannot nest entries under it.
-  # Run after linkGeneration so ~/.claude exists as a symlink on fresh hosts;
-  # that repo's .gitignore skips skills/.
-  home.activation.linkMattPocockSkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    dest="${homeDir}/.claude/skills"
-    run mkdir -p "$dest"
-    run find "$dest" -maxdepth 1 -type l -lname '/nix/store/*-mattpocock-skills/*' -delete
-    for skill in ${skills}/*/; do
-      skill="''${skill%/}"
-      run ln -sfn "$skill" "$dest/$(basename "$skill")"
-    done
+    if [ -d "${homeDir}/.claude/skills" ]; then
+      run find "${homeDir}/.claude/skills" -maxdepth 1 -type l -lname '/nix/store/*-mattpocock-skills/*' -delete
+    fi
   '';
 
   # T3 Code runs Antigravity with an isolated GEMINI_HOME per account
@@ -93,7 +91,8 @@ in
 
   # Link personal skills from ~/nix/skills/<name> into every agent's global
   # skills directory. Run after linkGeneration so recursive home.file targets
-  # (.agents/skills, .gemini/config/skills) exist as real directories first.
+  # (.agents/skills, .gemini/config/skills, .claude/skills) exist as real
+  # directories first.
   home.activation.linkLocalSkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     for dest in \
       "${homeDir}/.agents/skills" \

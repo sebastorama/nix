@@ -196,8 +196,11 @@ in
     ".config/nvim/".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/nvim";
 
-    ".claude".source =
-      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/claude";
+    ".claude/CLAUDE.md".source =
+      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/claude-code/CLAUDE.md";
+
+    ".claude/commands".source =
+      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/claude-code/commands";
 
     ".npmrc".source = dotfiles/npmrc;
 
@@ -223,13 +226,13 @@ in
     };
 
     ".pi/agent/AGENTS.md".source =
-      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/pi/AGENTS.md";
+      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/claude-code/CLAUDE.md";
 
     ".config/opencode/AGENTS.md".source =
-      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/pi/AGENTS.md";
+      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/claude-code/CLAUDE.md";
 
     ".codex/AGENTS.md".source =
-      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/pi/AGENTS.md";
+      config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/claude-code/CLAUDE.md";
 
     ".gemini/config/GEMINI.md".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/antigravity/GEMINI.md";
@@ -335,6 +338,30 @@ in
     run "${npmGlobalPrefix}/bin/pi" install npm:pi-web-access
     run "${npmGlobalPrefix}/bin/pi" install npm:pi-chrome
     run "${npmGlobalPrefix}/bin/pi" install npm:pi-ask-user
+  '';
+
+  # Previous generations linked ~/.claude as a whole-directory symlink into
+  # ~/nix/dotfiles/claude (the old claude-config submodule). Promote that
+  # directory to a real ~/.claude before checkLinkTargets so runtime state
+  # stays intact while Home Manager links CLAUDE.md, commands, and skills.
+  home.activation.migrateLegacyClaudeDir = lib.hm.dag.entryBefore [ "unlinkLegacySkillDirSymlinks" "checkLinkTargets" ] ''
+    claudeDir="${homeDir}/.claude"
+    legacyDir="${dotfilesPath}/claude"
+    if [ -L "$claudeDir" ]; then
+      case "$(readlink "$claudeDir")" in
+        /nix/store/*-home-manager-files/.claude|"${dotfilesPath}/claude")
+          run rm "$claudeDir"
+          if [ -d "$legacyDir" ]; then
+            run mv "$legacyDir" "$claudeDir"
+            run rm -rf \
+              "$claudeDir/.git" \
+              "$claudeDir/.gitignore" \
+              "$claudeDir/CLAUDE.md" \
+              "$claudeDir/commands"
+          fi
+          ;;
+      esac
+    fi
   '';
 
   # T3 Code runs Antigravity with an isolated GEMINI_HOME per account

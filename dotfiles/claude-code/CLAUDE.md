@@ -1,10 +1,11 @@
-# Global instructions
+# Guidelines
 
 - Don't run dev server commands (e.g., `bun run dev`) — assume it's already running.
 - Don't run build commands unless specifically told to.
 - Focus on checking commands like `pnpm check`, `bun run lint`, etc.
 
 ## Package Managers
+
 - Use pnpm if the project already uses it, otherwise use bun.
 - Never use npm or yarn.
 
@@ -13,7 +14,18 @@
 When uncertain, prefer: Tailwind v4, TypeScript, pnpm, React, Convex, Clerk.
 
 ## Code Style
-- Always strive for concise, simple solutions.
+- Always strive for simple solutions. Simple means easy to read, not short.
+- Name each step. If a return line has 2 or more operators (`&&`, `||`, `?:`,
+  arithmetic, comparison), split it: one `const` per step, with a name that says
+  what the value means. Then return.
+  ```diff
+  -  return runningSince !== undefined && now - runningSince < RUN_LEASE_MS
+  +  if (runningSince === undefined) return false
+  +  const heldFor = now - runningSince
+  +  const expired = heldFor >= RUN_LEASE_MS
+  +  return !expired
+  ```
+- Guard clauses first. Handle the empty or missing case and return early.
 - YAGNI principles decide if a piece of code is needed or not.
 - If a problem can be solved in a simpler way, propose it.
 
@@ -23,6 +35,13 @@ When uncertain, prefer: Tailwind v4, TypeScript, pnpm, React, Convex, Clerk.
 - **Name test inputs by role**: bind each distinct case to a descriptive `const` (`inactiveKg`, `unmatchedLine2`, `secondGeral`, `branch5`) and reference its fields (`geral.WarehouseCode`, `kg.AbsEntry`) instead of bare magic literals.
 - **Prove before and after**: when testing that a choice or action lifts a blocker or overrides a default, assert the initial blocked/default state first, then assert the resolved state.
 
+## Final Pass (Antigravity Neon)
+
+After implementing and verifying changes — before delivering the final answer — run a final pass with Antigravity Neon (`gemini-4-neon`) to rewrite documentation/prose, rewrite `it(...)` test descriptions, and check variable and constant naming consistency.
+
+- Read `~/.claude/skills/neon-polish/SKILL.md` and follow every step.
+- Skip for read-only tasks, trivial mechanical edits with no prose, test descriptions, or new identifiers, when running as a delegated subagent, or when the user asks to skip it.
+
 ## Git
 - Never commit changes unless the user explicitly asks you to commit them.
 - Always use Conventional Commits format for the commit headline (e.g., `feat: ...`, `fix: ...`, `chore: ...`).
@@ -30,8 +49,6 @@ When uncertain, prefer: Tailwind v4, TypeScript, pnpm, React, Convex, Clerk.
 ## General preferences
 - If asked to do too much work at once, stop and state that clearly.
 - When asked to build an interactive HTML explanation, expose it with `tailscale serve` and send me the link.
-- If computer use is helpful for completing or verifying work, shell out to gpt-5.6-sol with Codex for it.
-- For computer use or browser automation, always use Google Chrome. Do not use Zen Browser, also when it is the default browser. To open a URL, use `open -a "Google Chrome" <url>`.
 
 ## Worktrees
 

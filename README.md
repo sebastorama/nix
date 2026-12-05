@@ -12,9 +12,7 @@
 For existing clones, initialize submodules with `git submodule update --init --recursive`.
 Private submodules require authenticated GitHub SSH access.
 
-`~/.claude` resolves to `dotfiles/claude`; runtime state and secrets remain ignored by the child repository.
-
-To update the Claude config, commit and push the child repository's `main` branch, then update and commit the parent repository's gitlink.
+`dotfiles/claude-code/` holds durable Claude Code configuration (`CLAUDE.md` and `commands/`), symlinked into `~/.claude` while runtime state and secrets stay local in `~/.claude`. `CLAUDE.md` is also linked as `AGENTS.md` for Codex, pi, and OpenCode.
 
 ## NixOS VMs
 
