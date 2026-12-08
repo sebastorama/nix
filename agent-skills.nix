@@ -1,13 +1,17 @@
 # Agent skills for Claude Code, Codex, pi and Antigravity:
 # - Matt Pocock's skills (github:mattpocock/skills), flattened to mp-<name>/
 #   with matching frontmatter names across every agent.
-# - Personal skills under ./skills/<name>/, symlinked directly from this repo
+# - Personal skills under ./skills/<name>/ (all platforms) and
+#   ./skills/darwin/<name>/ (macOS-only), symlinked directly from this repo
 #   so edits take effect immediately without rebuilding.
 { config, lib, pkgs, inputs, ... }:
 
 let
   homeDir = config.home.homeDirectory;
   localSkillsDir = "${homeDir}/nix/skills";
+  localSkillsDirs =
+    [ localSkillsDir ]
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ "${localSkillsDir}/darwin" ];
 
   # Only the groups upstream ships in its plugin.json. deprecated/, misc/ and
   # in-progress/ are left out.
@@ -67,10 +71,10 @@ in
     done
   '';
 
-  # Link personal skills from ~/nix/skills/<name> into every agent's global
-  # skills directory. Run after linkGeneration so recursive home.file targets
-  # (.agents/skills, .gemini/config/skills, .claude/skills) exist as real
-  # directories first.
+  # Link personal skills from ~/nix/skills/<name> (and ~/nix/skills/darwin/<name>
+  # on macOS) into every agent's global skills directory. Run after linkGeneration
+  # so recursive home.file targets (.agents/skills, .gemini/config/skills,
+  # .claude/skills) exist as real directories first.
   home.activation.linkLocalSkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     for dest in \
       "${homeDir}/.agents/skills" \
@@ -78,10 +82,12 @@ in
       "${homeDir}/.claude/skills"; do
       run mkdir -p "$dest"
       run find "$dest" -maxdepth 1 -type l -lname "${localSkillsDir}/*" -delete
-      for skill in "${localSkillsDir}"/*/; do
-        [ -d "$skill" ] || continue
-        skill="''${skill%/}"
-        run ln -sfn "$skill" "$dest/$(basename "$skill")"
+      for srcDir in ${lib.concatMapStringsSep " " lib.escapeShellArg localSkillsDirs}; do
+        for skill in "$srcDir"/*/; do
+          skill="''${skill%/}"
+          [ -f "$skill/SKILL.md" ] || continue
+          run ln -sfn "$skill" "$dest/$(basename "$skill")"
+        done
       done
     done
   '';
