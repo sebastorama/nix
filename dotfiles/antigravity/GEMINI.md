@@ -49,3 +49,8 @@ When uncertain, prefer: Tailwind v4, TypeScript, pnpm, React, Convex, Clerk.
 ## Worktrees
 
 - When asked to make a worktree for anything, do it inside `.worktrees/<project-name>/<branch-name>` and give me the explicit `cd` command.
+
+## Editor Context (VS Code MCP)
+
+- When the user refers to code without naming a file or line range (e.g., "here"/"aqui", "this file"/"esse arquivo", "this selection"/"essa seleção", "these errors"/"esses erros"), call `gateway_invoke(server="code-reference", tool="get_active_editor")` on the `homelab` MCP before asking which file they mean. Pass `workspace` when multiple VS Code windows may be open.
+- Use `gateway_invoke(server="code-reference", tool="get_recent_references")` when the user compares or refers to recently visited files or selections.
