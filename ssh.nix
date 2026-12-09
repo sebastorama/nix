@@ -18,6 +18,10 @@
         hostname = "100.88.150.27";
         user = "sebastorama";
       };
+      "nixos-hermes" = {
+        hostname = "192.168.183.210";
+        user = "sebastorama";
+      };
     };
   };
 }

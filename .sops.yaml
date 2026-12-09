@@ -1,0 +1,10 @@
+keys:
+  - &personal age1qkyv5m5fk2hcnup4kdtag80cq6xtdjreplmw49kjger94kx4efqshsur8z
+  - &nixos-hermes age1nzvlpykegj5y6qu7um6vmclsynejvl0jf73cqsdh88es2q6e9qnq0r32ec
+
+creation_rules:
+  - path_regex: ^secrets/hermes\.(env|ya?ml|json)$
+    key_groups:
+      - age:
+          - *personal
+          - *nixos-hermes

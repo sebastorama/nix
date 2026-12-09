@@ -36,6 +36,16 @@
 
     nixos-wsl.url = "github:nix-community/nixos-wsl";
     nixos-wsl.inputs.nixpkgs.follows = "nixpkgs";
+
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    hermes-agent = {
+      url = "github:NousResearch/hermes-agent";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nix-darwin, nixpkgs, home-manager, nixos-wsl, ... }@inputs:
@@ -161,6 +171,7 @@
       "wsl" = mkNixosWslSystem "wsl" "x86_64-linux";
       "nixos-orbstack" = mkOrbstackSystem "nixos-orbstack" "aarch64-linux";
       "nixos-dev" = mkNixosSystem "nixos-dev" "x86_64-linux" ./hosts/nixos-dev/configuration.nix;
+      "nixos-hermes" = mkNixosSystem "nixos-hermes" "x86_64-linux" ./hosts/nixos-hermes/configuration.nix;
     };
 
     # Home Manager configurations for non-NixOS Linux (standalone WSL distros)
