@@ -33,13 +33,15 @@ let
   '';
 in
 {
-  # Codex and pi both discover skills here. Keep the directory itself writable
-  # (recursive = true) so local skills from ~/nix/skills can live alongside
-  # the Nix-managed ones.
-  home.file.".agents/skills" = {
-    source = skills;
-    recursive = true;
-  };
+  # Codex skips symlinked SKILL.md files. Link each skill directory instead
+  # so ~/.agents/skills (Codex and pi) stays writable for personal skills.
+  home.activation.linkAgentSkills = lib.hm.dag.entryBetween [ "linkLocalSkills" ] [ "linkGeneration" ] ''
+    agentSkillsDir="${homeDir}/.agents/skills"
+    run mkdir -p "$agentSkillsDir"
+    run find "$agentSkillsDir" -maxdepth 1 -type l -name 'mp-*' \
+      -lname '${builtins.storeDir}/*-mattpocock-skills/mp-*' -delete
+    run ln -s "${skills}"/mp-* "$agentSkillsDir/"
+  '';
 
   # Antigravity (App, CLI, IDE, ACP) discovers global skills here. Keep the
   # directory itself writable (recursive = true) so local skills can live
