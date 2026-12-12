@@ -43,14 +43,6 @@ in
     run ln -s "${skills}"/mp-* "$agentSkillsDir/"
   '';
 
-  # Antigravity (App, CLI, IDE, ACP) discovers global skills here. Keep the
-  # directory itself writable (recursive = true) so local skills can live
-  # alongside the Nix-managed ones.
-  home.file.".gemini/config/skills" = {
-    source = skills;
-    recursive = true;
-  };
-
   # Claude Code discovers global skills here. Keep the directory writable
   # (recursive = true) so local skills and Claude's own synced/ dir coexist.
   home.file.".claude/skills" = {
@@ -58,10 +50,34 @@ in
     recursive = true;
   };
 
+  # Antigravity (App, CLI, IDE, ACP) resolves symlinks before checking file
+  # permissions and blocks anything whose realpath lands in /nix/store, so
+  # materialize real copies of mp-* skills under ~/.gemini/config/skills
+  # instead of home.file symlinks.
+  home.activation.copyAntigravitySkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    antigravitySkillsDir="${homeDir}/.gemini/config/skills"
+    run mkdir -p "$antigravitySkillsDir"
+
+    for existing in "$antigravitySkillsDir"/mp-*; do
+      [ -e "$existing" ] || [ -L "$existing" ] || continue
+      if [ -d "$existing" ] && [ ! -L "$existing" ]; then
+        run chmod -R u+w "$existing"
+      fi
+      run rm -rf "$existing"
+    done
+
+    for skill in "${skills}"/mp-*; do
+      [ -d "$skill" ] || continue
+      target="$antigravitySkillsDir/$(basename "$skill")"
+      run cp -RL "$skill" "$target"
+      run chmod -R u+w "$target"
+    done
+  '';
+
   # T3 Code runs Antigravity with an isolated GEMINI_HOME per account
   # (~/.t3/userdata/providers/antigravity/<hash>), so link each profile's skills
   # directory to ~/.gemini/config/skills (matching home.nix's GEMINI.md link).
-  home.activation.linkT3AntigravitySkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+  home.activation.linkT3AntigravitySkills = lib.hm.dag.entryAfter [ "linkGeneration" "copyAntigravitySkills" ] ''
     for dir in "${homeDir}/.t3/userdata/providers/antigravity"/*/config; do
       [ -d "$dir" ] || continue
       skillsLink="$dir/skills"
@@ -75,9 +91,9 @@ in
 
   # Link personal skills from ~/nix/skills/<name> (and ~/nix/skills/darwin/<name>
   # on macOS) into every agent's global skills directory. Run after linkGeneration
-  # so recursive home.file targets (.agents/skills, .gemini/config/skills,
-  # .claude/skills) exist as real directories first.
-  home.activation.linkLocalSkills = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+  # and copyAntigravitySkills so .agents/skills, .claude/skills and
+  # .gemini/config/skills exist as real directories first.
+  home.activation.linkLocalSkills = lib.hm.dag.entryAfter [ "linkGeneration" "copyAntigravitySkills" ] ''
     for dest in \
       "${homeDir}/.agents/skills" \
       "${homeDir}/.gemini/config/skills" \
