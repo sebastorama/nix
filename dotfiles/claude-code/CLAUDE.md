@@ -33,6 +33,7 @@ When uncertain, prefer: Tailwind v4, TypeScript, pnpm, React, Convex, Clerk.
 
 - **Self-contained tests**: every input that drives the assertion (matching fields, line items, rules, IDs, dates) must be visible inside the `it(...)` block. Use fixtures and helpers only for background defaults that the test is not exercising.
 - **Name test inputs by role**: bind each distinct case to a descriptive `const` (`inactiveKg`, `unmatchedLine2`, `secondGeral`, `branch5`) and reference its fields (`geral.WarehouseCode`, `kg.AbsEntry`) instead of bare magic literals.
+- **Creation Methods**: extract repetitive or verbose test setup into intention-revealing helper functions (e.g., `insertLot(startedDate)`). Hide irrelevant boilerplate behind sensible defaults. Keep every input that drives the assertion explicit at the call site. Tests should read like a specification of behavior.
 - **Prove before and after**: when testing that a choice or action lifts a blocker or overrides a default, assert the initial blocked/default state first, then assert the resolved state.
 
 ## Final Pass (Antigravity Neon)
