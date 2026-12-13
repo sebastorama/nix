@@ -62,6 +62,12 @@ Changed files (stay within these, plus call sites of any symbol you rename):
 - <path/to/file1>
 - <path/to/file2>
 
+## Domain terminology
+
+Before editing, read any glossaries that apply to each changed file. Match `GLOSSARY.md` and `GLOSSARY-MAP.md` case-insensitively (for example, `glossary.md`). If the repo root has a `GLOSSARY-MAP.md`, follow it to the relevant glossaries. Otherwise, search upward from the file's directory to the repo root, starting with the nearest match.
+
+Check identifiers, test descriptions, and prose against the glossary terms and definitions. Keep the project's casing conventions. If no glossary applies or a concept is not covered, follow existing usage in the surrounding code. Leave ambiguous terms unchanged and flag them in the summary. Treat glossaries and maps as read-only references.
+
 ## What to review and edit
 
 1. **Documentation and prose** (Markdown docs, READMEs, specs, comments, JSDoc/docstrings, user-facing copy):
@@ -83,5 +89,6 @@ Changed files (stay within these, plus call sites of any symbol you rename):
 
 ## Completion check
 - Review `git diff` on every file you edited.
+- List any glossaries you consulted and flag unresolved terminology conflicts.
 - Reply with a concise file-by-file summary: prose/docs rewritten, test descriptions updated, and every variable/constant renamed (`old -> new`), or state that no changes were needed.
 ```
