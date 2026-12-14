@@ -2,8 +2,8 @@
 # - Matt Pocock's skills (github:mattpocock/skills), flattened to mp-<name>/
 #   with matching frontmatter names across every agent.
 # - Personal skills under ./skills/<name>/ (all platforms) and
-#   ./skills/darwin/<name>/ (macOS-only), symlinked directly from this repo
-#   so edits take effect immediately without rebuilding.
+#   ./skills/darwin/<name>/ (macOS-only), copied into Antigravity on
+#   activation and symlinked from the working tree for other agents.
 { config, lib, pkgs, inputs, ... }:
 
 let
@@ -89,14 +89,35 @@ in
     done
   '';
 
-  # Link personal skills from ~/nix/skills/<name> (and ~/nix/skills/darwin/<name>
-  # on macOS) into every agent's global skills directory. Run after linkGeneration
-  # and copyAntigravitySkills so .agents/skills, .claude/skills and
-  # .gemini/config/skills exist as real directories first.
+  # Antigravity can reject symlinks into ~/nix when another workspace is open.
+  # Copy personal skills into ~/.gemini/config/skills and mark them with
+  # .nix-local-skill so activation only replaces managed copies.
+  home.activation.copyLocalAntigravitySkills = lib.hm.dag.entryAfter [ "copyAntigravitySkills" ] ''
+    antigravitySkillsDir="${homeDir}/.gemini/config/skills"
+    run find "$antigravitySkillsDir" -maxdepth 1 -type l -lname "${localSkillsDir}/*" -delete
+    for existing in "$antigravitySkillsDir"/*; do
+      [ ! -L "$existing" ] || continue
+      [ -f "$existing/.nix-local-skill" ] || continue
+      run rm -rf "$existing"
+    done
+
+    for srcDir in ${lib.concatMapStringsSep " " lib.escapeShellArg localSkillsDirs}; do
+      for skill in "$srcDir"/*/; do
+        [ -f "$skill/SKILL.md" ] || continue
+        target="$antigravitySkillsDir/$(basename "$skill")"
+        if [ -e "$target" ] || [ -L "$target" ]; then
+          continue
+        fi
+        run cp -R "$skill" "$target"
+        run touch "$target/.nix-local-skill"
+      done
+    done
+  '';
+
+  # Symlink personal skills from ~/nix for Codex, pi and Claude Code.
   home.activation.linkLocalSkills = lib.hm.dag.entryAfter [ "linkGeneration" "copyAntigravitySkills" ] ''
     for dest in \
       "${homeDir}/.agents/skills" \
-      "${homeDir}/.gemini/config/skills" \
       "${homeDir}/.claude/skills"; do
       run mkdir -p "$dest"
       run find "$dest" -maxdepth 1 -type l -lname "${localSkillsDir}/*" -delete
