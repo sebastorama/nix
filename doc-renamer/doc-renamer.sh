@@ -12,20 +12,25 @@ set -euo pipefail
 
 QUIET_SECONDS=30
 MIN_TEXT_CHARS=50
-MAX_PAGES=3
 OCR_DPI=200
 LOG_RETENTION_DAYS=30
 
 LOG_DIR="$PROJECT_DIR/logs"
 FAILED_DIR="$INBOX_DIR/failed"
 ORIGINALS_DIR="$INBOX_DIR/originals"
+MOVE_HISTORY_FILE="$INBOX_DIR/Movimentações.txt"
+MOVED_HASHES_FILE="$PROJECT_DIR/.downloads-moved-sha256"
 # One line for each file that stays in Downloads: "size|mtime|name".
 SEEN_FILE="$PROJECT_DIR/.downloads-seen"
 
-# `.{1,2}` matches an accented letter with or without a UTF-8 locale.
-SETTLEMENT_WORDS='acerto de compra de gado|romaneio de abate|resumo de abate'
-RECEIPT_WORD='comprovante'
-RECEIPT_CONTEXT='pix|transfer.{1,2}ncia|pagamento|boleto|benefici.{1,2}rio|favorecido'
+# `.{1,2}` per accented letter matches with or without a UTF-8 locale.
+LEGAL_HEADING='contrato|aditivo|cl.{1,2}usula|instrumento particular|proposta'
+SETTLEMENT_HEADING='acerto de compra de gado|romaneio de abate|resumo de abate'
+RECEIPT_HEADING='comprovante (de )?(pagamento|transfer.{1,2}ncia|pix|transa.{2,4}o banc.{1,2}ria)'
+# Older Bradesco receipts put the transfer type after the print instructions.
+PRINTED_TED_HEADING='comprovante.*transfer.{1,2}ncia interbanc.{1,2}ria'
+TRANSACTION_REFERENCE='autentica.{2,4}o|(id|nsu)( da |/| )transa.{2,4}o'
+AMOUNT='[0-9][0-9.]*,[0-9]{2}'
 
 log() {
   local log_file
@@ -35,6 +40,42 @@ log() {
 
 delete_old_logs() {
   find "$LOG_DIR" -name 'watch-*.log' -mtime "+$LOG_RETENTION_DAYS" -delete
+}
+
+init_history() {
+  if [[ ! -f "$MOVED_HASHES_FILE" ]]; then
+    (umask 077; touch "$MOVED_HASHES_FILE")
+  fi
+  if [[ -f "$MOVE_HISTORY_FILE" ]]; then
+    return
+  fi
+  (umask 077; cat > "$MOVE_HISTORY_FILE" <<'HISTORY'
+Histórico do Doc Renamer
+
+Procure o nome do arquivo e siga as setas até o destino do original.
+Para restaurar, copie o original de volta para Downloads. Se o nome já existir, escolha “Manter Ambos”.
+O Doc Renamer ignora cópias idênticas em Downloads. Para processar um PDF de novo, coloque-o diretamente em doc_renamer.
+
+HISTORY
+  )
+}
+
+record_move() {
+  local source="$1" destination="$2"
+  local timestamp
+  timestamp=$(date '+%Y-%m-%d %H:%M:%S')
+  # Keep each move on one line, even when a filename contains a newline.
+  printf '[%s] %s → %s\n' "$timestamp" "${source//$'\n'/\\n}" "${destination//$'\n'/\\n}" >> "$MOVE_HISTORY_FILE"
+  [[ -f "$destination" ]] || return 0
+  local hash
+  hash=$(file_hash "$destination")
+  if ! grep -qxF "$hash" "$MOVED_HASHES_FILE"; then
+    printf '%s\n' "$hash" >> "$MOVED_HASHES_FILE"
+  fi
+}
+
+file_hash() {
+  sha256sum < "$1" | cut -d ' ' -f 1
 }
 
 # Prints the PDFs at the top level of a directory, NUL-separated.
@@ -113,14 +154,8 @@ wait_for_quiet() {
 
 ocr_text() {
   local pdf="$1"
-  local work_dir image
-  work_dir=$(mktemp -d)
-  pdftoppm -r "$OCR_DPI" -l "$MAX_PAGES" -png "$pdf" "$work_dir/page" 2>/dev/null || true
-  for image in "$work_dir"/page*.png; do
-    [[ -f "$image" ]] || continue
-    tesseract "$image" - -l por 2>/dev/null || true
-  done
-  rm -rf "$work_dir"
+  pdftoppm -r "$OCR_DPI" -singlefile -png "$pdf" 2>/dev/null |
+    tesseract stdin - -l por 2>/dev/null || true
 }
 
 # Keywords can be split across lines, so the text is matched as one line.
@@ -128,11 +163,11 @@ one_line() {
   tr -s '[:space:]' ' '
 }
 
-# Prints the text of the first pages on one line. Uses OCR for scanned PDFs.
+# Inspect only the first page. A contract can include a receipt as an attachment.
 pdf_text() {
   local pdf="$1"
   local text
-  text=$(pdftotext -l "$MAX_PAGES" "$pdf" - 2>/dev/null | one_line || true)
+  text=$(pdftotext -l 1 "$pdf" - 2>/dev/null | one_line || true)
   if (( ${#text} < MIN_TEXT_CHARS )); then
     text=$(ocr_text "$pdf" | one_line)
   fi
@@ -153,15 +188,27 @@ document_text() {
 }
 
 is_wanted_document() {
-  local text
-  text=$(document_text "$1")
-  if grep -aqiE "$SETTLEMENT_WORDS" <<< "$text"; then
-    return 0
-  fi
-  if ! grep -aqiE "$RECEIPT_WORD" <<< "$text"; then
+  local text="$1"
+  local header="${text:0:400}"
+  if grep -aqiwE "$LEGAL_HEADING" <<< "$header"; then
     return 1
   fi
-  grep -aqiE "$RECEIPT_CONTEXT" <<< "$text"
+
+  if grep -aqiw 'peso' <<< "$text"; then
+    if grep -aqiwE "$SETTLEMENT_HEADING" <<< "$header"; then
+      return 0
+    fi
+    if grep -aqiw 'acerto do pedido de compra' <<< "$header"; then
+      grep -aqiw 'data de abate' <<< "$text"
+      return
+    fi
+  fi
+
+  local receipt_header="${text:0:200}"
+  grep -aqiwE "$RECEIPT_HEADING|$PRINTED_TED_HEADING" <<< "$receipt_header" || return 1
+  grep -aqiw 'valor' <<< "$text" || return 1
+  grep -aqwE "$AMOUNT" <<< "$text" || return 1
+  grep -aqiwE "$TRANSACTION_REFERENCE" <<< "$text"
 }
 
 # Prints a path in the directory that no file uses: "name.pdf", "name (1).pdf", ...
@@ -182,6 +229,7 @@ move_to() {
   local target
   target=$(free_path "$dir" "$(basename "$pdf")")
   mv -- "$pdf" "$target"
+  record_move "$pdf" "$target"
   log "Moved: $pdf -> $target"
 }
 
@@ -218,7 +266,7 @@ triage_downloads() {
     log "First run: recording the files already in Downloads. No triage."
   fi
 
-  local still_in_downloads file key
+  local still_in_downloads file key hash
   still_in_downloads=$(mktemp)
   while IFS= read -r -d '' file; do
     key=$(seen_key "$file")
@@ -226,11 +274,16 @@ triage_downloads() {
       echo "$key" >> "$still_in_downloads"
       continue
     fi
-    if is_wanted_document "$file"; then
+    # The hash identifies restored copies even when Finder renames them.
+    hash=$(file_hash "$file")
+    if grep -qxF "$hash" "$MOVED_HASHES_FILE"; then
+      log "Previously moved: $file"
+    elif is_wanted_document "$(document_text "$file")"; then
       send_to_inbox "$file"
       continue
+    else
+      log "Ignored: $file"
     fi
-    log "Ignored: $file"
     echo "$key" >> "$still_in_downloads"
   done < <(list_downloads)
   mv -- "$still_in_downloads" "$SEEN_FILE"
@@ -286,14 +339,35 @@ notify_result() {
     -open "file://$INBOX_DIR/" >/dev/null 2>&1 || log "WARNING: notification failed."
 }
 
+# A rename preserves the inode even when Claude adds a suffix to the filename.
+record_processed_move() {
+  local pdf="$1" inode="$2" dir archived
+  for dir in "$INBOX_DIR/processed" "$PROJECT_DIR/processed"; do
+    [[ -d "$dir" ]] || continue
+    if IFS= read -r -d '' archived < <(find "$dir" -type f -inum "$inode" -print0 -quit); then
+      record_move "$pdf" "$archived"
+      return
+    fi
+  done
+  record_move "$pdf" 'Destino não confirmado'
+}
+
 process_inbox() {
   local batch=()
   mapfile -d '' -t batch < <(list_pdfs "$INBOX_DIR")
   if (( ${#batch[@]} == 0 )); then
     return
   fi
+  local inodes=() pdf index
+  for pdf in "${batch[@]}"; do
+    inodes+=("$(stat -c %i "$pdf")")
+  done
   log "Invoking Claude for ${#batch[@]} PDF(s)."
   run_claude
+  for index in "${!batch[@]}"; do
+    pdf="${batch[index]}"
+    [[ -f "$pdf" ]] || record_processed_move "$pdf" "${inodes[index]}"
+  done
 
   local failed_count processed_count
   failed_count=$(count_remaining "${batch[@]}")
@@ -303,6 +377,7 @@ process_inbox() {
 }
 
 main() {
+  init_history
   delete_old_logs
 
   # A file can arrive while Claude runs, so check again after each batch.
@@ -313,4 +388,6 @@ main() {
   done
 }
 
-main
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main
+fi
