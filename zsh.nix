@@ -183,8 +183,6 @@ in
     initContent = lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
       eval "$(/opt/homebrew/bin/brew shellenv)"
     '' + ''
-      [ -f "$HOME/.secrets" ] && source "$HOME/.secrets"
-    '' + ''
       source ${zshPrepared}/zoxide.zsh
       source ${zshPrepared}/direnv.zsh
       source ${zshPrepared}/fzf-history.zsh

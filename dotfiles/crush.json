@@ -10,6 +10,11 @@
     }
   },
   "mcp": {
+    "homelab": {
+      "type": "stdio",
+      "command": "homelab-mcp",
+      "args": []
+    },
     "serena": {
       "type": "stdio",
       "command": "uvx",

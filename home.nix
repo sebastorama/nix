@@ -62,6 +62,8 @@ in
 {
   imports = [
     ./ssh.nix
+    ./sops.nix
+    ./mcp.nix
     ./agent-skills.nix
     ./doc-renamer
     (import ./zsh.nix { inherit nodejsPackage; })

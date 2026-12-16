@@ -8,3 +8,7 @@ creation_rules:
       - age:
           - *personal
           - *nixos-hermes
+  - path_regex: ^secrets/shell\.env$
+    key_groups:
+      - age:
+          - *personal
