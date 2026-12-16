@@ -23,6 +23,7 @@
       "dimentium/autoraise"
       "dopplerhq/cli"
       "jeffreywildman/virt-manager"
+      "jurplel/tap"
       "modem-dev/tap"
       "qmk/qmk"
       "typewhisper/tap"
@@ -59,6 +60,7 @@
       "heynote"
       "hyperkey"
       "iina"
+      "instant-space-switcher"
       "iterm2"
       "jetbrains-toolbox"
       "karabiner-elements"
@@ -125,6 +127,15 @@
     onActivation.autoUpdate = false;
     onActivation.upgrade = true;
   };
+
+  # Homebrew no longer supports --no-quarantine, so strip Gatekeeper's
+  # quarantine flag after the homebrew step (postActivation runs after it).
+  system.activationScripts.postActivation.text = ''
+    instantSpaceSwitcher="/Applications/InstantSpaceSwitcher.app"
+    if [ -d "$instantSpaceSwitcher" ]; then
+      xattr -dr com.apple.quarantine "$instantSpaceSwitcher" || true
+    fi
+  '';
 
   nix.enable = false; # managed by determinate
   # nix.package = pkgs.nix;
