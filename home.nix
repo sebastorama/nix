@@ -183,6 +183,20 @@ in
     # # symlink to the Nix store copy.
     # ".screenrc".source = dotfiles/screenrc;
 
+    ".local/bin/gh" = lib.mkIf isNixosDesktop {
+      executable = true;
+      text = ''
+        #!${pkgs.runtimeShell}
+        # T3 Code's remote GitHub token lookup blocks on a locked keyring.
+        # Disable D-Bus for this exact lookup so gh uses its file-backed token.
+        if [[ ''${T3_BOOT_SERVICE_UNIT:-} == t3code.service &&
+              "$*" == "auth token --hostname github.com --user sebastorama" ]]; then
+          export DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null
+        fi
+        exec ${lib.getExe pkgs.gh} "$@"
+      '';
+    };
+
     ".config/kitty/kitty.conf".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfilesPath}/kitty.conf";
 
